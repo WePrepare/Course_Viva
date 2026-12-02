@@ -104,11 +104,23 @@ export function useMaterialPages(id: string | null) {
   });
 }
 
-export function useSearch(q: string) {
+/** FR-20.9: narrow a search to a campus, a branch (programme id) and a semester. */
+export interface SearchFilters {
+  campus?: string;
+  programme?: string;
+  semester?: string;
+  /** One course's material only — from "search this course" on its page. */
+  course?: string;
+}
+
+export function useSearch(q: string, filters: SearchFilters = {}) {
   const query = q.trim();
+  const qs = new URLSearchParams({ q: query });
+  for (const [key, value] of Object.entries(filters)) if (value) qs.set(key, value);
+  const asked = qs.toString();
   return useQuery({
-    queryKey: m20Keys.search(query),
-    queryFn: () => api.get<SearchResult>(`${L}/search?q=${encodeURIComponent(query)}`),
+    queryKey: m20Keys.search(asked),
+    queryFn: () => api.get<SearchResult>(`${L}/search?${asked}`),
     enabled: query.length >= 2,
     placeholderData: (previous) => previous,
   });

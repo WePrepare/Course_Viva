@@ -7,7 +7,8 @@
  */
 
 import { useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import type { FormEvent } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { EmptyState, ErrorNote, Icon, PageHeader, SkeletonRows, isStaff, useSession } from "@ai/core";
 
@@ -95,6 +96,7 @@ export function CoursePage() {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-8">
+          {view.materials.length > 0 && <SearchThisCourse courseId={courseId} />}
           <Materials view={view} />
           <Syllabus view={view} />
         </div>
@@ -104,6 +106,36 @@ export function CoursePage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** FR-20.9's course filter: a search over this course's material only. */
+function SearchThisCourse({ courseId }: { courseId: string }) {
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (q.trim().length < 2) return;
+    navigate(`${ROOT}/search?${new URLSearchParams({ q: q.trim(), course: courseId }).toString()}`);
+  }
+
+  return (
+    <form onSubmit={submit} role="search" className="flex max-w-xl gap-2">
+      <label className="relative flex-1">
+        <span className="sr-only">Search this course's material</span>
+        <Icon name="search" size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-faint" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search this course's material…"
+          className="w-full rounded-lg border border-line bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-faint"
+        />
+      </label>
+      <button type="submit" className="rounded-lg border border-line px-3 text-sm text-ink hover:border-line-strong">
+        Search
+      </button>
+    </form>
   );
 }
 
