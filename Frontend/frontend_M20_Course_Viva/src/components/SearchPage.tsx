@@ -9,17 +9,27 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { EmptyState, ErrorNote, Icon, PageHeader, SkeletonRows } from "@ai/core";
 
-import { useSearch } from "../api";
+import { useCampus, useSearch, useTree } from "../api";
 import { KIND_LABEL, ROOT, campusFor, paths, splitCourseId } from "../ui/bits";
+
+/** The filters a search keeps when it is run again (FR-20.9). */
+const FILTERS = ["campus", "programme", "semester", "course"] as const;
 
 export function SearchBox({ initial = "" }: { initial?: string }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [q, setQ] = useState(initial);
   useEffect(() => setQ(initial), [initial]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (q.trim().length >= 2) navigate(`${ROOT}/search?q=${encodeURIComponent(q.trim())}`);
+    if (q.trim().length < 2) return;
+    const next = new URLSearchParams({ q: q.trim() });
+    for (const key of FILTERS) {
+      const value = params.get(key);
+      if (value) next.set(key, value);
+    }
+    navigate(`${ROOT}/search?${next.toString()}`);
   }
 
   return (
@@ -66,24 +76,126 @@ function courseLink(courseId: string, campuses: string[]): string | null {
   return paths.course(campus, programme, year, code);
 }
 
+const SELECT = "rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink";
+const FILTER_LABEL = "flex items-center gap-1.5 text-xs text-ink-soft";
+
+function BranchFilter({ campus, value, onChange }: { campus: string; value: string; onChange: (v: string) => void }) {
+  const view = useCampus(campus);
+  return (
+    <label className={FILTER_LABEL}>
+      Branch
+      {/* Branch names run long ("Artificial Intelligence (AI) and Data Science…"):
+          held to a width, so the semester stays on the same line. */}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`${SELECT} w-64 truncate`}>
+        <option value="">Any branch</option>
+        {(view.data?.programmes ?? []).map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.short} · {p.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** FR-20.9: campus, then the branches that campus runs, and a semester. */
+function Filters() {
+  const [params, setParams] = useSearchParams();
+  const tree = useTree();
+  const campus = params.get("campus") ?? "";
+  const programme = params.get("programme") ?? "";
+  const semester = params.get("semester") ?? "";
+  const course = params.get("course") ?? "";
+
+  function set(key: (typeof FILTERS)[number], value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    // A branch belongs to a campus: a new campus starts its branch afresh.
+    if (key === "campus") next.delete("programme");
+    setParams(next, { replace: true });
+  }
+
+  function clear() {
+    const next = new URLSearchParams();
+    const q = params.get("q");
+    if (q) next.set("q", q);
+    setParams(next, { replace: true });
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Filter the results">
+      <label className={FILTER_LABEL}>
+        Campus
+        <select value={campus} onChange={(e) => set("campus", e.target.value)} className={SELECT}>
+          <option value="">Any campus</option>
+          {(tree.data?.campuses ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {campus && <BranchFilter campus={campus} value={programme} onChange={(v) => set("programme", v)} />}
+      <label className={FILTER_LABEL}>
+        Semester
+        <select value={semester} onChange={(e) => set("semester", e.target.value)} className={SELECT}>
+          <option value="">Any semester</option>
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+            <option key={n} value={String(n)}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      {course && (
+        <button
+          type="button"
+          onClick={() => set("course", "")}
+          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-sunken px-2.5 py-1 text-xs text-ink"
+          title="Search every course again"
+        >
+          Only in <span className="code">{splitCourseId(course).code}</span>
+          <Icon name="close" size={12} />
+        </button>
+      )}
+      {(campus || programme || semester || course) && (
+        <button type="button" onClick={clear} className="text-xs text-ink-soft underline hover:text-ink">
+          Clear filters
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SearchPage() {
   const [params] = useSearchParams();
   const q = params.get("q") ?? "";
-  const found = useSearch(q);
+  const filters = {
+    campus: params.get("campus") ?? "",
+    programme: params.get("programme") ?? "",
+    semester: params.get("semester") ?? "",
+    course: params.get("course") ?? "",
+  };
+  const filtered = Boolean(filters.campus || filters.programme || filters.semester || filters.course);
+  const found = useSearch(q, filters);
   const data = found.data;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Search" subtitle="Courses across every campus and branch, and the pages of material that mention your words." />
       <SearchBox initial={q} />
+      <Filters />
 
       {q.trim().length < 2 ? null : found.isPending ? (
         <SkeletonRows label="Searching" rows={5} />
       ) : found.isError ? (
         <ErrorNote message="The search did not run." onRetry={() => found.refetch()} />
       ) : data && !data.courses.length && !data.pages.length ? (
-        <EmptyState title={`Nothing matches "${q}"`}>
-          Try a course code (23CSE201), part of a title, or one word from the syllabus.
+        <EmptyState title={`Nothing matches "${q}"${filtered ? " with these filters" : ""}`}>
+          {filtered
+            ? "Try clearing a filter: the match may be in another campus, branch or semester."
+            : "Try a course code (23CSE201), part of a title, or one word from the syllabus."}
         </EmptyState>
       ) : data ? (
         <div className="grid gap-8 lg:grid-cols-2">

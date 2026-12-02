@@ -227,9 +227,15 @@ def search(
     *,
     programme_id: str | None = None,
     semester: int | None = None,
+    campus_id: str | None = None,
+    course_id: str | None = None,
     limit: int = 30,
 ) -> dict:
-    """Courses whose code, title or syllabus match, and pages of material that do."""
+    """Courses whose code, title or syllabus match, and pages of material that do.
+
+    Filtered by campus, branch and semester (FR-20.9). A campus filter keeps
+    the programmes that campus runs (`Offering`), in the query itself like the
+    others, for the same reason: filtered after the limit, it emptied results."""
     words = [w for w in "".join(ch if ch.isalnum() else " " for ch in query).split() if w]
     if not words:
         return {"courses": [], "pages": []}
@@ -249,6 +255,11 @@ def search(
         course_q = course_q.where(Curriculum.programme_id == programme_id)
     if semester is not None:
         course_q = course_q.where(Course.semester == semester)
+    if campus_id:
+        runs_here = select(Offering.programme_id).where(Offering.campus_id == campus_id)
+        course_q = course_q.where(Curriculum.programme_id.in_(runs_here))
+    if course_id:
+        course_q = course_q.where(Course.id == course_id)
     courses = [
         {
             "id": c.id,
@@ -282,12 +293,17 @@ def search(
             f"AND (material.visibility IN ({marks}) OR material.added_by = :viewer) "
             "AND (:programme IS NULL OR curriculum.programme_id = :programme) "
             "AND (:semester IS NULL OR course.semester = :semester) "
+            "AND (:campus IS NULL OR curriculum.programme_id IN "
+            "(SELECT programme_id FROM offering WHERE campus_id = :campus)) "
+            "AND (:course IS NULL OR material.course_id = :course) "
             f"ORDER BY {FTS_TABLE}.rank LIMIT :n"
         ).bindparams(
             m=match,
             viewer=viewer.subject,
             programme=programme_id,
             semester=semester,
+            campus=campus_id or None,
+            course=course_id or None,
             n=limit,
             **{f"v{i}": v for i, v in enumerate(shown)},
         )

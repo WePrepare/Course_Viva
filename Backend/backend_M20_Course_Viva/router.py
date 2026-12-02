@@ -178,8 +178,18 @@ def search(
     q: str = Query(min_length=2),
     programme: str | None = None,
     semester: int | None = None,
+    campus: str | None = None,
+    course: str | None = None,
 ) -> dict:
-    return library.search(db, q, viewer_of(request), programme_id=programme, semester=semester)
+    return library.search(
+        db,
+        q,
+        viewer_of(request),
+        programme_id=programme,
+        semester=semester,
+        campus_id=campus,
+        course_id=course,
+    )
 
 
 @router.get("/coverage")
