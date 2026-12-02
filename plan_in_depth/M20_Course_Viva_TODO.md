@@ -1,6 +1,6 @@
 # M20 — TODO · Course Viva (Course Library + General Viva Practice)
 
-> **Completion: 93%** — 18 of 21 functional requirements met, 3 partly (2026-10-29: a progress tracker, results to the skill graph behind consent, pictures read by a vision model). Spec: [M20_Course_Viva.md](M20_Course_Viva.md).
+> **Completion: 95%** — 19 of 21 functional requirements met, 2 partly (2026-12-02: search filters by campus, branch, semester and course, in the API and on the page — FR-20.9). Still partly: older regulation years (FR-20.3, waits on your open decision 5) and "my campus" visibility (FR-20.11, waits on a sign-in that carries a verified campus). Spec: [M20_Course_Viva.md](M20_Course_Viva.md).
 >
 > _Method: `(met + ½ × partial) ÷ total`, counted from the spec — the same measure as every other module._
 
@@ -386,9 +386,9 @@ silently dropped.
 | FR-20.6 | ✅ Bulk import from a folder tree mirroring the hierarchy, dry-run first, idempotent by hash | P0 |
 | FR-20.7 | ✅ Scaffold the empty folder tree for every campus/branch/semester/course | P0 |
 | FR-20.8 | ✅ Text extraction per page; `no_text` for scans | P0 |
-| FR-20.9 | 🟡 Full-text search with campus/branch/semester/course filters — *FTS5 over pages and courses, code/title matches ranked above syllabus mentions; the API filters by branch and semester, the UI has no filters yet* | P1 |
+| FR-20.9 | ✅ Full-text search with campus/branch/semester/course filters — *FTS5 over pages and courses, code/title matches ranked above syllabus mentions. 2026-12-02: `campus` (programmes that campus runs, via `Offering`) and `course` join `programme` and `semester` inside the query, never after its limit; the search page has campus → branch → semester menus kept in the URL, a course chip, and "search this course" on a course page with material (`test_search_filters.py`)* | P1 |
 | FR-20.10 | ✅ Material shared across campuses by default; campus tag when local | P0 |
-| FR-20.11 | 🟡 Visibility, provenance and takedown — *private / held / platform, who / when / permission, takedown everywhere; the spec's "my campus" visibility is not built* | P0 |
+| FR-20.11 | 🟡 Visibility, provenance and takedown — *private / held / platform, who / when / permission, takedown everywhere; the spec's "my campus" visibility is not built. 2026-12-02: deliberately — sign-in carries a user id and a role, not a campus, so a campus rule would rest on a campus the browser claims* | P0 |
 | FR-20.12 | ✅ Coverage view: what is still empty | P1 |
 | FR-20.13 | ✅ Viva scope: course, units, labs, documents/pages — *`GET /v1/vivas/scope/{course}`; a scan or a link is left out and named; the UI offers course / unit / document, and a long document ten pages at a time* | P0 |
 | FR-20.14 | ✅ Question bank per page-chunk, each question citing its span — *banked once per ten-page part, cited, checked; the placement cell reviews it at `/library/questions/:material`* | P0 |
