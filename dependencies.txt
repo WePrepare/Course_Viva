@@ -1,6 +1,6 @@
 ===============================================================================
   M20 — COURSE VIVA · DEPENDENCIES
-  Repo: https://github.com/MNEMOS-PREP/Course_Viva
+  Repo: https://github.com/WePrepare/Course_Viva
   Spec: plan_in_depth/M20_Course_Viva.md
   Last updated: 2026-10-21
 ===============================================================================
