@@ -46,7 +46,7 @@ CAMPUSES = ("Amritapuri", "Coimbatore", "Bengaluru", "Chennai", "Amaravati")
 KNOWN_CAMPUSES = CAMPUSES + ("Nagercoil", "Haridwar", "Faridabad", "Mysuru", "Kochi")
 #: The sections in scope: Engineering's B.Tech and the AI school.
 SECTIONS = (("Engineering", "B.Tech"), ("Artificial Intelligence", None))
-AGENT = "Mozilla/5.0 (MNEMOS-PREP course catalogue; local, polite)"
+AGENT = "Mozilla/5.0 (WePrepare course catalogue; local, polite)"
 PAUSE_SECONDS = 1.0
 ACC = "wp-block-ub-content-toggle-accordion"
 #: Children of B.Tech that are not programmes.

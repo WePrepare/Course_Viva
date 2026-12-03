@@ -14,7 +14,7 @@ Amrita University / <Campus> / <Branch> / Semester_1 … Semester_8 / <CODE - Ti
 Each campus lists only the branches it runs; the programme's own page on amrita.edu is what says so.
 
 ```bash
-git clone https://github.com/MNEMOS-PREP/Course_Viva
+git clone https://github.com/WePrepare/Course_Viva
 cd Course_Viva/Backend
 python -m venv .venv && .venv/Scripts/python -m pip install -e ".[sync,dev]"
 .venv/Scripts/python -m pytest          # 24 passed, no network, no API key

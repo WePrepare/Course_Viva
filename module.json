@@ -2,7 +2,7 @@
   "module": "M20",
   "name": "Course Viva",
   "spec": "plan_in_depth/M20_Course_Viva.md",
-  "repo": "https://github.com/MNEMOS-PREP/Course_Viva",
+  "repo": "https://github.com/WePrepare/Course_Viva",
   "owner": "E3",
   "phase": "3",
   "ports": {
@@ -10,7 +10,7 @@
     "frontend": 5220
   },
   "core": {
-    "repo": "https://github.com/MNEMOS-PREP/Platform_Core",
+    "repo": "https://github.com/WePrepare/Platform_Core",
     "version": "v0.38.0"
   },
 
@@ -24,7 +24,7 @@
     {
       "module": "M04",
       "name": "Skill Graph & MNEMOS Memory",
-      "repo": "https://github.com/MNEMOS-PREP/Memory",
+      "repo": "https://github.com/WePrepare/Memory",
       "reason": "course concepts, and viva results as evidence (phase 2)",
       "on_missing": "Vivas still run and are reported here; they do not reach your skill graph until it is back.",
       "base_url": "http://127.0.0.1:8104",
@@ -34,7 +34,7 @@
     {
       "module": "M11",
       "name": "Voice & Conversation Engine",
-      "repo": "https://github.com/MNEMOS-PREP/Voice_Engine",
+      "repo": "https://github.com/WePrepare/Voice_Engine",
       "reason": "the examiner's voice and listening to spoken answers (phase 2)",
       "on_missing": "Vivas can be answered by typing; speaking practice needs the voice engine.",
       "base_url": "http://127.0.0.1:8111",
