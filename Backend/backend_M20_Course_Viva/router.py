@@ -177,7 +177,10 @@ def search(
     request: Request,
     q: str = Query(min_length=2),
     programme: str | None = None,
-    semester: int | None = None,
+    # Bounded: unbounded, a huge number reached SQLite and overflowed its
+    # INTEGER, a 500 (Deployment_Analysis clearance, FINDINGS M5). Twelve covers
+    # every programme, five-year integrated ones included.
+    semester: int | None = Query(default=None, ge=1, le=12),
     campus: str | None = None,
     course: str | None = None,
 ) -> dict:
