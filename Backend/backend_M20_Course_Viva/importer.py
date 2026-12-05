@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import io
 import re
-import tempfile
 import zipfile
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -86,50 +86,69 @@ def guess_unit(parts: list[str]) -> str | None:
 # ── scaffold ──────────────────────────────────────────────────────────────
 
 
-def scaffold(session: Session, target: Path) -> dict[str, int]:
-    """Create the whole tree under `target`. Existing folders are left alone."""
+def _tree(session: Session) -> Iterator[tuple[str, PurePosixPath]]:
+    """The tree's folders from the catalogue, relative to where it is made, each
+    with what it is: "root" first, then "campus", "branch" and "course". A campus
+    folder exists only through its branches; the others are made as they come."""
     inst = session.exec(select(Institution)).first()
-    root = target / safe(inst.display if inst else ROOT_FOLDER)
-    counts = {"campuses": 0, "branches": 0, "courses": 0}
+    root = PurePosixPath(safe(inst.display if inst else ROOT_FOLDER))
+    yield "root", root
     for camp in session.exec(select(Campus).order_by(Campus.position)).all():
         progs = _offered(session, camp.id)
-        counts["campuses"] += 1
+        yield "campus", root / safe(camp.name)
         for prog in progs:
             cur = latest_parsed(session, prog.id)
             base = root / safe(camp.name) / branch_label(prog, progs)
-            base.mkdir(parents=True, exist_ok=True)
-            counts["branches"] += 1
+            yield "branch", base
             if cur is None:
                 continue
             for course in session.exec(select(Course).where(Course.curriculum_id == cur.id)).all():
                 if course.semester is not None:
-                    folder = base / f"Semester_{course.semester}" / course_label(course)
+                    yield "course", base / f"Semester_{course.semester}" / course_label(course)
                 else:
-                    folder = (
-                        base
-                        / "Electives"
-                        / safe(course.basket or "Electives")
-                        / course_label(course)
-                    )
-                folder.mkdir(parents=True, exist_ok=True)
-                counts["courses"] += 1
+                    basket = base / "Electives" / safe(course.basket or "Electives")
+                    yield "course", basket / course_label(course)
+
+
+COUNTED = {"campus": "campuses", "branch": "branches", "course": "courses"}
+
+
+def scaffold(session: Session, target: Path) -> dict[str, int]:
+    """Create the whole tree under `target`. Existing folders are left alone."""
+    counts = dict.fromkeys(COUNTED.values(), 0)
+    root = target
+    for kind, folder in _tree(session):
+        if kind == "root":
+            root = target / folder
+            continue
+        counts[COUNTED[kind]] += 1
+        if kind != "campus":
+            (target / folder).mkdir(parents=True, exist_ok=True)
     (root / "README.txt").write_text(README, encoding="utf-8")
     return counts
 
 
 def scaffold_zip(session: Session) -> bytes:
-    """The same empty tree, as a zip a curator downloads, fills and uploads back."""
-    with tempfile.TemporaryDirectory() as tmp:
-        scaffold(session, Path(tmp))
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-            for path in sorted(Path(tmp).rglob("*")):
-                name = path.relative_to(tmp).as_posix()
-                if path.is_dir():
-                    archive.writestr(name + "/", "")  # the empty folders are the point
-                else:
-                    archive.write(path, name)
-        return out.getvalue()
+    """The same empty tree, as a zip a curator downloads, fills and uploads back.
+
+    Written straight from the folder names. Making the ~6,000 folders on disk to
+    zip them, and deleting them after, took 3 s a download on Windows, and the
+    download needs no sign-in (WePrepare/Deployment_Analysis clearance)."""
+    root = PurePosixPath(ROOT_FOLDER)
+    folders: set[PurePosixPath] = set()
+    for kind, folder in _tree(session):
+        if kind == "root":
+            root = folder
+            folders.add(folder)
+        elif kind != "campus":
+            folders.add(folder)
+            folders.update(p for p in folder.parents if p.parts)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for folder in sorted(folders, key=lambda p: p.parts):
+            archive.writestr(f"{folder.as_posix()}/", "")  # the empty folders are the point
+        archive.writestr(f"{root.as_posix()}/README.txt", README)
+    return out.getvalue()
 
 
 README = """\
