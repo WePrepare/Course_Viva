@@ -25,6 +25,30 @@ def test_the_scaffold_is_the_tree_the_importer_reads(session, tmp_path):
     assert reason is None and placement.course_id == "btech-cse-2023:23CSE201"
 
 
+def test_the_zip_is_the_scaffold_tree_entry_for_entry(session, tmp_path):
+    import io
+    import zipfile
+
+    tree = tmp_path / "tree"  # the session's own database lives in tmp_path
+    importer.scaffold(session, tree)
+    on_disk = {
+        p.relative_to(tree).as_posix() + ("/" if p.is_dir() else "") for p in tree.rglob("*")
+    }
+    zipped = zipfile.ZipFile(io.BytesIO(importer.scaffold_zip(session)))
+    assert set(zipped.namelist()) == on_disk
+    assert zipped.read(f"{ROOT}/README.txt").decode() == importer.README
+
+
+def test_the_zip_makes_no_folders_on_disk(session, monkeypatch):
+    # The download needs no sign-in. Making the ~6,000 real folders to zip them
+    # took 3 s a request on Windows (WePrepare/Deployment_Analysis clearance).
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("scaffold_zip touched the disk")
+
+    monkeypatch.setattr(importer.Path, "mkdir", refuse)
+    assert importer.scaffold_zip(session)
+
+
 def test_each_file_is_placed_or_told_why_not(session):
     plan = importer.plan(
         session,
