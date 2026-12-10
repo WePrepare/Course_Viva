@@ -200,7 +200,7 @@ function SemesterBody({ view, sem, campusId }: { view: ProgrammeView; sem: numbe
   if (!semester) {
     return (
       <div className="space-y-3">
-        <p className="rounded-xl border border-dashed border-line-strong bg-surface px-5 py-6 text-sm text-ink-soft">
+        <p className="rounded-xl border border-line bg-surface px-5 py-6 text-sm text-ink-soft">
           The {view.curriculum?.year} curriculum PDF has no course table the library could read for
           semester {sem}. If the PDF lists courses for it, they are still to be read.
         </p>
