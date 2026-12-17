@@ -21,6 +21,7 @@ belongs in `ai_core` once one of them is promoted.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import os
@@ -29,12 +30,15 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from ai_core.models import USER_AGENT, Route, resolve
+from ai_core import student_keys
+from ai_core.models import PROVIDERS, USER_AGENT, Route, resolve
 
 from .keys import KeyRing, load_keys
 
@@ -168,9 +172,13 @@ class OpenAICompatLLM:
 
     def _key(self, route: Route) -> str:
         assert route.provider is not None
+        if len(route.keys) == 1:
+            # A student's own key, or the only one there is: nothing to take turns
+            # with, and nothing may be remembered from the last caller.
+            return route.keys[0]
         with self._lock:
             ring = self.rings.get(route.provider.name)
-            if ring is None or len(ring) != len(route.keys):
+            if ring is None or ring.keys != list(route.keys):
                 ring = KeyRing(keys=list(route.keys))
                 self.rings[route.provider.name] = ring
         return ring.next()
@@ -181,11 +189,12 @@ class OpenAICompatLLM:
         retried = False
         for _ in range(len(OPTIONAL_FIELDS) + 2):
             assert route.provider is not None
+            key = self._key(route)
             request = urllib.request.Request(
                 f"{route.provider.base_url}/chat/completions",
                 data=json.dumps(body).encode("utf-8"),
                 headers={
-                    "Authorization": f"Bearer {self._key(route)}",
+                    "Authorization": f"Bearer {key}",
                     "Content-Type": "application/json",
                     # A default urllib User-Agent is a Cloudflare 403 (ai_core.models).
                     "User-Agent": USER_AGENT,
@@ -197,6 +206,10 @@ class OpenAICompatLLM:
                     return json.loads(response.read()), None
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", "replace")[:300]
+                if student_keys.note_refusal(exc.code, detail, key) is not None:
+                    # Their day is used up or their key is not valid: Settings tells
+                    # them, and asking again now changes nothing.
+                    return None, f"HTTP {exc.code}: {detail}"
                 if exc.code == 400:
                     culprit = next((f for f in OPTIONAL_FIELDS if f in body and f in detail), None)
                     if culprit is not None:
@@ -256,7 +269,9 @@ class OpenAICompatLLM:
     ) -> str | None:
         """Send `body`; the answer's text, or None with `result.reason` set."""
         started = time.perf_counter()
-        future = _CALLS.submit(self._post, route, body, spec.timeout_s)
+        # The pool's thread has a context of its own; the copy says whose call it is.
+        context = contextvars.copy_context()
+        future = _CALLS.submit(context.run, self._post, route, body, spec.timeout_s)
         try:
             payload, error = future.result(timeout=spec.timeout_s + 15)
         except FutureTimeout:
@@ -321,6 +336,24 @@ class OpenAICompatLLM:
         return result
 
 
+@contextmanager
+def working_on(material: Any) -> Iterator[None]:
+    """Whose key pays for reading this material and writing its questions.
+
+    A private upload is its owner's work. Anything else is made once and used by every
+    student of the course, so it is the platform's: charging it to whoever opened the
+    course first would spend one student's day on everybody's questions. Only a
+    platform with no key of its own leaves it to the student who is asking."""
+    if material.visibility == "private":
+        who = material.added_by
+    elif PROVIDERS["groq"].platform_keys():
+        who = None
+    else:
+        who = student_keys.acting()
+    with student_keys.acting_for(who):
+        yield
+
+
 _llm: LLM | None = None
 _llm_lock = threading.Lock()
 
@@ -332,7 +365,9 @@ def get_llm(*, refresh: bool = False) -> LLM:
             return _llm
         load_keys()
         usable = [job for job, spec in JOBS.items() if route_for(spec)]
-        if not usable:
+        if not usable and not student_keys.required():
+            # With students' own keys the platform may have none, and the client still
+            # has to exist: each call decides for its own student.
             reason = route_for(JOBS[JOB_BANK]).unusable or "no model configured"
             log.info("M20 language model off: %s", reason)
             _llm = NullLLM(reason=reason)
