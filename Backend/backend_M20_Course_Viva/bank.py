@@ -1124,14 +1124,17 @@ def ensure(
             # Another caller may have banked it while this one waited.
             session.refresh(row)
         client = llm or llm_module.get_llm()
-        todo = [p for p in sorted(texts) if needs_banking(banked.get(p), client.available)]
+        with llm_module.working_on(material):
+            available = client.available
+        todo = [p for p in sorted(texts) if needs_banking(banked.get(p), available)]
         if not todo:
             return banked.get(page)
         examinable = {p: texts[p] for p in todo if len(texts[p].strip()) >= MIN_PAGE_CHARS}
         before = session.get(MaterialPage, (material_id, first - 1)) if first > 1 else None
-        drafts = _draft(
-            material, examinable, client, {first - 1: before.text} if before else None
-        )
+        with llm_module.working_on(material):
+            drafts = _draft(
+                material, examinable, client, {first - 1: before.text} if before else None
+            )
 
         # What these pages had is replaced by what was just written.
         previous = session.exec(

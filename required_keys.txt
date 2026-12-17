@@ -24,3 +24,20 @@ GROQ_API_KEYS="your-groq-key"
 
   Optional: M20_MODEL_BANK / M20_MODEL_MARKING move one job to another model
   (any id `ai_core.models` knows), without moving the rest of the platform.
+
+-------------------------------------------------------------------------------
+  STUDENTS' OWN KEYS (2026-12-17)
+-------------------------------------------------------------------------------
+
+  STUDENT_KEYS      Whose Groq key pays for a student's viva and their uploads.
+                      prefer    the student's, if they saved one in Settings,
+                                else GROQ_API_KEYS (default)
+                      required  only the student's
+                      off       always GROQ_API_KEYS
+                    Set the same value in every module.
+
+                    The key comes from M04, so M04_BASE_URL must reach it.
+
+                    Questions for material many students share use
+                    GROQ_API_KEYS when it is set, so no one student pays for
+                    everybody's.
