@@ -337,7 +337,7 @@ function Kinds({ groups, lengths }: { groups: ProgressGroup[]; lengths: Progress
 
 function Visual({ visual }: { visual: Progress["visual"] }) {
   return (
-    <section aria-labelledby="visual" className="rounded-xl border border-dashed border-line bg-surface p-5">
+    <section aria-labelledby="visual" className="rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="visual" className="font-semibold text-ink">
           How you come across
