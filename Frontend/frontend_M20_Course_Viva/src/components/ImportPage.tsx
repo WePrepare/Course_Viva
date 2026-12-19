@@ -33,10 +33,14 @@ export function ImportPage() {
   const placedBytes = placed.reduce((n, f) => n + f.size, 0);
 
   if (!isStaff(session)) {
+    // With its title (2026-12-10): refused, the page had no heading at all.
     return (
-      <EmptyState title="Folder import is the placement cell's" icon="shield">
-        To add material to one course, open the course and use Add material.
-      </EmptyState>
+      <div className="space-y-6">
+        <PageHeader title="Import a folder" />
+        <EmptyState title="Folder import is the placement cell's" icon="shield">
+          To add material to one course, open the course and use Add material.
+        </EmptyState>
+      </div>
     );
   }
 

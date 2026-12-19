@@ -29,6 +29,7 @@ banked again, so its questions are there for the next sitting.
 from __future__ import annotations
 
 import base64
+import contextvars
 import logging
 import os
 import re
@@ -37,6 +38,7 @@ import time
 from collections import Counter
 from typing import Any
 
+from ai_core import student_keys
 from sqlalchemy import text as sql
 from sqlmodel import Session, select
 
@@ -296,7 +298,8 @@ def read_material(
     pages.sort(key=lambda p: (p not in wanted, p))
     done = 0
     for number in pages:
-        outcome = read_page(session, material, number, client)
+        with llm_module.working_on(material):
+            outcome = read_page(session, material, number, client)
         if outcome is None:
             break
         done += 1
@@ -304,9 +307,15 @@ def read_material(
 
 
 def can_read() -> bool:
-    client = llm_module.get_llm()
-    can = getattr(client, "can", None)
-    return bool(can and can(llm_module.JOB_READ))
+    """With the platform's key, which shared material is read with, or with the
+    asking student's, which reads their own uploads."""
+    can = getattr(llm_module.get_llm(), "can", None)
+    if can is None:
+        return False
+    with student_keys.acting_for(None):
+        if can(llm_module.JOB_READ):
+            return True
+    return bool(can(llm_module.JOB_READ))
 
 
 def start(material_id: str, *, first: list[int] | None = None) -> bool:
@@ -318,8 +327,12 @@ def start(material_id: str, *, first: list[int] | None = None) -> bool:
         if not can_read():
             return False
         _running.add(material_id)
+    # A thread starts with a fresh context; the copy keeps who is asking.
     threading.Thread(
-        target=_run, args=(material_id, first), daemon=True, name=f"m20-read-{material_id[:8]}"
+        target=contextvars.copy_context().run,
+        args=(_run, material_id, first),
+        daemon=True,
+        name=f"m20-read-{material_id[:8]}",
     ).start()
     return True
 

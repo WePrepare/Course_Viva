@@ -25,6 +25,20 @@ VIVA_SIGN_IN = "Sign in to take a viva."
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+@router.delete("/candidate/{candidate_id}", tags=["rights"])
+def erase_candidate(candidate_id: str, db: SessionDep, request: Request) -> dict:
+    """Settings' "Delete everything", M20's part (2026-12-10): every viva and answer, and the
+    material only this student could see. Shared material stays, without their name. The
+    student or an admin only."""
+    from ai_core.guard import require_candidate
+    from ai_core.identity import principal_from_headers
+
+    from .erase import erase
+
+    require_candidate(principal_from_headers(dict(request.headers)), candidate_id)
+    return {"module": "M20", "candidate_id": candidate_id, "deleted": erase(db, candidate_id)}
+
+
 def _fail(error: viva.VivaError) -> HTTPException:
     return HTTPException(status_code=error.status, detail=error.message)
 
