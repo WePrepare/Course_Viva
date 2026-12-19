@@ -11,11 +11,15 @@ dependencies = [
     "fastapi>=0.115",
     "sqlmodel==0.0.22",
     "uvicorn[standard]>=0.30",
-    "python-multipart>=0.0.20",
+    # Floors at the first versions without known advisories (pip-audit, 2026-12-10): this module
+    # parses what students upload, so a fresh install must not pick an older one.
+    "python-multipart>=0.0.26",
     # Text out of the material students add, page by page (spec §6.3).
-    "pypdf>=5.0",
+    "pypdf>=6.21.3",
     "python-docx>=1.1",
     "python-pptx>=1.0",
+    # python-pptx's image library, named for its floor: 13.0.0 fixes critical decoder advisories.
+    "pillow>=13.0.0",
     # Pictures rendered to be read (reading.py), and the catalogue sync.
     # Pinned: 2.0 reads the curriculum tables differently (no rows for CSE
     # 2023, titles without spaces); 1.28.2 is what M04 parses them with.
