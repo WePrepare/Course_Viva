@@ -133,7 +133,15 @@ def measure(text: str, timing: dict[str, Any] | None) -> dict[str, Any]:
         "filler_count": sum(fillers.values()),
         "hedges": hedges_in(text),
         "framing": framing(text),
-        "silence_ms": int(silence) if isinstance(silence, (int, float)) and silence >= 0 else None,
+        # A wait is measured only on a spoken answer. For a typed one it is the time to the first
+        # keystroke, which measures typing, not hesitation: the typed viva of the 20 Dec live run
+        # reported "15 s usual wait" and "5 waits of 8 s or more" (finding 32). Pace has always
+        # had the same rule, and the progress page already said both exist only for spoken answers.
+        "silence_ms": (
+            int(silence)
+            if spoken and isinstance(silence, (int, float)) and silence >= 0
+            else None
+        ),
         "wpm": pace,
         "spoken": spoken,
         "unfinished": unfinished(text),

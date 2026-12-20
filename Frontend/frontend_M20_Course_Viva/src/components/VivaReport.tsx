@@ -286,8 +286,12 @@ function Sounded({ report }: { report: Report }) {
           label="fillers per 100 words"
           note={s.top_filler ? `mostly "${s.top_filler}"` : undefined}
         />
-        <Stat value={seconds(s.silence_ms_median)} label="usual wait before answering" />
-        <Stat value={s.long_silences} label="waits of 8 s or more" />
+        <Stat
+          value={seconds(s.silence_ms_median)}
+          label="usual wait before answering"
+          note={s.spoken_answers ? undefined : "typed — waits are measured on spoken answers"}
+        />
+        <Stat value={s.spoken_answers ? s.long_silences : "—"} label="waits of 8 s or more" />
         <Stat value={s.unfinished} label={s.unfinished === 1 ? "answer left unfinished" : "answers left unfinished"} />
         <Stat value={s.words_per_answer ?? "—"} label="words per answer" />
         <Stat value={s.hedges_per_100 ?? "—"} label="hesitations per 100 words" note={'"I think", "maybe", "probably"'} />
