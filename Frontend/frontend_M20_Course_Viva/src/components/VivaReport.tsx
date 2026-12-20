@@ -182,15 +182,20 @@ function SecondGo({ report }: { report: Report }) {
         }
         className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand px-3.5 text-sm font-semibold text-on-brand hover:bg-brand-hover disabled:opacity-60"
       >
-        {start.isPending
-          ? "Getting the examiner ready…"
-          : v.missed === 1
-            ? "Try the one you missed again"
-            : `Try the ${v.missed} you missed again`}
+        {start.isPending ? "Getting the examiner ready…" : secondGoLabel(v.missed)}
       </button>
       {start.error && <p className="w-full text-xs text-contested">{start.error.message}</p>}
     </>
   );
+}
+
+/**
+ * "Correct 4" sat beside "Try the 2 you missed again": the two had been marked correct in the end, after a
+ * follow-up or a hint, so nothing was missed (20 Dec live run, row 31). What a second go asks is every
+ * question that was not right first time, and the button says that.
+ */
+export function secondGoLabel(count: number): string {
+  return count === 1 ? "Try the one that wasn't right first time again" : `Try the ${count} that weren't right first time again`;
 }
 
 /** "1, 2 and 4" */

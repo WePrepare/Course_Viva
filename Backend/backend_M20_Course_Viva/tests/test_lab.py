@@ -187,6 +187,8 @@ def test_a_course_viva_on_the_same_manual_has_no_steps(client, lab_model):
     state, asked = _sit(client, questions=6, style="course")
     assert state["style"] == "course"
     assert "This is your viva on Lab 6" in state["turns"][0]["text"]
+    # The pages may give fewer questions than were asked for, so it promises "up to" (row 30).
+    assert "up to 6 questions" in state["turns"][0]["text"]
     report = client.get(f"/v1/vivas/{state['id']}/report", headers=ME).json()
     assert all(i["stage"] is None for i in report["items"])
 
