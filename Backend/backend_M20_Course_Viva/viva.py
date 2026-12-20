@@ -1054,7 +1054,8 @@ def answer(
         text=text,
         spoken=bool(_t.get("spoken")),
         duration_ms=_t.get("duration_ms"),
-        silence_ms=_t.get("silence_ms"),
+        # Typed: the time to the first keystroke is not a wait (finding 32).
+        silence_ms=_t.get("silence_ms") if _t.get("spoken") else None,
         cut_off=bool(_t.get("cut_in")),
     )
     if turn.timing and turn.timing.get("cut_in"):

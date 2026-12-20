@@ -302,9 +302,9 @@ def test_the_report_says_what_was_known_and_what_to_reread_with_the_page(client,
     _upload(client)
     state = _start(client, questions=3).json()
     viva_id = state["id"]
-    _say(client, viva_id, "Um, comparing, like, algorithms.", silence_ms=2500)
-    _say(client, viva_id, "A page is evicted when memory is full.", silence_ms=1200)
-    _say(client, viva_id, "I don't know.", silence_ms=9000)
+    _say(client, viva_id, "Um, comparing, like, algorithms.", spoken=True, silence_ms=2500)
+    _say(client, viva_id, "A page is evicted when memory is full.", spoken=True, silence_ms=1200)
+    _say(client, viva_id, "I don't know.", spoken=True, silence_ms=9000)
     _say(client, viva_id, "No idea.")
     state = _say(client, viva_id, "Some page gets evicted.")
     report = client.get(f"/v1/vivas/{viva_id}/report", headers=ME).json()
@@ -320,6 +320,17 @@ def test_the_report_says_what_was_known_and_what_to_reread_with_the_page(client,
     sounded = report["sounded"]
     assert sounded["fillers"] == 2 and sounded["long_silences"] == 1
     assert report["viva"]["scope"] == "Lab 6"
+
+
+def test_a_typed_answer_has_no_wait_before_it(client, model):
+    """Typing time is not hesitation (e2e 2026-12-20, finding 32)."""
+    _upload(client)
+    viva_id = _start(client, questions=3).json()["id"]
+    _say(client, viva_id, "Comparing algorithms.", silence_ms=15000)
+    _say(client, viva_id, "A page is evicted when memory is full.", silence_ms=9000)
+    sounded = client.get(f"/v1/vivas/{viva_id}/report", headers=ME).json()["sounded"]
+    assert sounded["silence_ms_median"] is None and sounded["long_silences"] == 0
+    assert sounded["spoken_answers"] == 0
 
 
 def test_the_report_says_the_marking_was_rough_only_when_it_was(client, model):
