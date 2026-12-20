@@ -809,8 +809,10 @@ def start(
         "examiner",
         "greeting",
         # Said aloud: short, the way an examiner opens. The course is on screen.
+        # "Up to": the pages may give fewer than were asked for, and the viva then ends early and
+        # says so (20 Dec live run, row 30: "6 questions", then it stopped after 4).
         f"{OPENING.format(name=examiner['name'])} This is your {kind} on {on} — "
-        f"{target} questions. {NOT_KNOWING}",
+        f"up to {target} questions. {NOT_KNOWING}",
         0,
     )
     # An experiment opens on its aim; anything else on what the pages teach,
