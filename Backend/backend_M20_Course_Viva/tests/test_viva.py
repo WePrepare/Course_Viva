@@ -667,3 +667,36 @@ def test_asking_for_a_hint_in_words_gives_the_hint(client, model):
     state = _say(client, state["id"], "Can I have a hint please?")
     assert _last(state)["kind"] == "hint"
     assert state["open"]["stage"] == "hint"
+
+
+# ── Hints and follow-ups (21 Dec live run, #73-#74) ────────────────────────
+
+
+def _at_a_follow_up(client):
+    _upload(client)
+    state = _start(client).json()
+    state = _say(client, state["id"], "Comparing algorithms.")  # the warm-up
+    state = _say(client, state["id"], "Some page gets evicted.")
+    assert state["open"]["stage"] == "follow_up"
+    return state
+
+
+def test_a_follow_up_has_no_hint(client, model):
+    """The hint is the question's: on "what role does it play in returns?" it
+    answered the question before it ("What about the lower bound?")."""
+    state = _at_a_follow_up(client)
+    assert state["open"]["hint_available"] is False
+    response = client.post(f"/v1/vivas/{state['id']}/hint", headers=ME)
+    assert response.status_code == 409
+    assert "follow-up" in response.json()["detail"]
+    state = _say(client, state["id"], "Can I have a hint please?")
+    assert _last(state)["text"] == viva.NO_HINT_ON_FOLLOW_UP
+    assert state["open"]["stage"] == "follow_up", "nothing was answered yet"
+    assert not _last(state, "student").get("verdict")
+
+
+def test_a_follow_up_answer_is_marked_as_a_reply_to_the_follow_up(client, model):
+    state = _at_a_follow_up(client)
+    _say(client, state["id"], "When memory is full.")
+    brief = [c for c in model.calls if c["job"] == llm.JOB_MARKING][-1]["user"]
+    assert "FOLLOW-UP THE EXAMINER THEN ASKED: When does it happen?" in brief
