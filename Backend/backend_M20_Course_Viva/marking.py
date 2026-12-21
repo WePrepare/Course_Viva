@@ -121,7 +121,16 @@ def said(evidence: str, answer: str, *, at_least: int = 2) -> bool:
     for i in range(len(ans) - len(ev) + 1):
         if ans[i : i + len(ev)] == ev:
             return True
-    return False
+    # An equation copied back with other spacing: "γ R_{t+2}" for the
+    # student's "γR_{t+2}" splits into different words, and the point the
+    # student stated was thrown away. Its letters and digits, in order and
+    # together, are still the student's.
+    glyphs = _glyphs(evidence)
+    return len(glyphs) >= 6 and glyphs in _glyphs(answer)
+
+
+def _glyphs(text: str) -> str:
+    return "".join(ch for ch in fold(text).casefold() if ch.isalnum())
 
 
 def _stem(word: str) -> str:
@@ -168,10 +177,22 @@ class Marked:
         }
 
 
-def _brief(question: Question, answer: str, open_points: list[int]) -> str:
-    lines = [
-        f"QUESTION: {question.text}",
-        "",
+def _brief(
+    question: Question, answer: str, open_points: list[int], follow_up: str | None = None
+) -> str:
+    lines = [f"QUESTION: {question.text}", ""]
+    if follow_up:
+        # The answer replies to the follow-up, not the question. Marked against
+        # the question alone, "what role does it play in returns?" answered by
+        # explaining discounting in G_t was read as not saying "it is the
+        # discount factor" (21 Dec live run, #73).
+        lines += [
+            f"FOLLOW-UP THE EXAMINER THEN ASKED: {follow_up}",
+            "The ANSWER below replies to this follow-up. Judge it against the open points; "
+            "showing what a point means counts as stating it.",
+            "",
+        ]
+    lines += [
         "PASSAGE (from the course material):",
         question.quote,
         "",
@@ -185,9 +206,15 @@ def _brief(question: Question, answer: str, open_points: list[int]) -> str:
 
 
 def mark(
-    question: Question, answer: str, *, already: list[int] | None = None, llm: Any = None
+    question: Question,
+    answer: str,
+    *,
+    already: list[int] | None = None,
+    follow_up: str | None = None,
+    llm: Any = None,
 ) -> Marked:
-    """Mark `answer`; `already` are points an earlier answer to this question reached."""
+    """Mark `answer`; `already` are points an earlier answer to this question reached,
+    `follow_up` the examiner's follow-up this answer replies to."""
     covered = sorted(set(already or []))
     total = len(question.answer_points)
     if is_blank(answer):
@@ -204,7 +231,7 @@ def mark(
         result = client.structured(
             job=llm_module.JOB_MARKING,
             system=SYSTEM,
-            user=_brief(question, answer, open_points),
+            user=_brief(question, answer, open_points, follow_up),
             schema=SCHEMA,
         )
         if not result.ok:

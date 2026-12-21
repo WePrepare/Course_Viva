@@ -810,3 +810,12 @@ def test_more_hints_that_say_where_the_answer_sits_are_not_kept(hint):
 def test_a_trailing_in_the_example_is_taken_out_not_the_question():
     said = "Describe the backward recursive formula used to compute returns in the example."
     assert bank._as_question(said) == "Describe the backward recursive formula used to compute returns."
+
+
+
+def test_an_equation_copied_back_with_other_spacing_is_still_the_students():
+    """The model copies an equation back as "γ R_{t+2}" where the student
+    wrote "γR_{t+2}": other words to a tokenizer, the same words to a reader."""
+    answer = "G_t = R_{t+1} + γR_{t+2} + γ²R_{t+3}, so later rewards count less."
+    assert marking.said("R_{t+1} + γ R_{t+2}", answer)
+    assert not marking.said("γ R_{t+5}", answer)

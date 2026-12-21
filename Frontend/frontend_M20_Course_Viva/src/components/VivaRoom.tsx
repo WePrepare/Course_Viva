@@ -125,6 +125,9 @@ function Room({ state }: { state: VivaState }) {
    *  a second or two to make it, and in that gap the examiner has not asked
    *  yet — the room said "your turn" and opened the mic (live, 2026-10-28). */
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  /** End asks once, in the page: the browser's own dialog looked like a
+   *  different site and froze the room (21 Dec live run, #75). */
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const audible = VOICE_SUPPORTED && voice.enabled && !voice.blocked;
   useEffect(() => {
     if (waitingFor && voice.speakingKey === waitingFor) setWaitingFor(null);
@@ -331,21 +334,41 @@ function Room({ state }: { state: VivaState }) {
               <div className="h-full bg-brand transition-all" style={{ width: `${(100 * progress) / state.target}%` }} />
             </div>
           </div>
-          {state.status === "live" && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm("End the viva here? Your report will have what you answered so far.")) {
-                  voice.stop("end");
-                  end.mutate(undefined);
-                }
-              }}
-              className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink-soft hover:border-line-strong hover:text-ink"
-            >
-              End
-            </button>
-          )}
+          {state.status === "live" &&
+            (confirmEnd ? (
+              <div role="group" aria-label="End the viva" className="flex flex-wrap items-center justify-end gap-2">
+                <span className="text-sm text-ink-soft">End here? Your report keeps what you answered.</span>
+                <button
+                  type="button"
+                  autoFocus
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmEnd(false);
+                    voice.stop("end");
+                    end.mutate(undefined);
+                  }}
+                  className="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-on-brand hover:bg-brand-hover"
+                >
+                  End now
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmEnd(false)}
+                  className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink-soft hover:border-line-strong hover:text-ink"
+                >
+                  Keep going
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmEnd(true)}
+                className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink-soft hover:border-line-strong hover:text-ink"
+              >
+                End
+              </button>
+            ))}
         </div>
       </header>
 

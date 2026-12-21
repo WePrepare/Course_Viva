@@ -1006,9 +1006,21 @@ def answer(
     state = dict(viva.open)
     item = state["item"]
     question_id = state.get("question_id")
-    if _asks_for_hint(text) and state["kind"] == "question" and state["stage"] != "hint":
+    if _asks_for_hint(text) and state["kind"] == "question" and state["stage"] == "asked":
         _say(session, viva, "student", "answer", text, item, question_id=question_id)
         return hint(session, viva)
+    if _asks_for_hint(text) and state["kind"] == "question" and state["stage"] == "follow_up":
+        _say(session, viva, "student", "answer", text, item, question_id=question_id)
+        _say(
+            session,
+            viva,
+            "examiner",
+            "follow_up",
+            NO_HINT_ON_FOLLOW_UP,
+            item,
+            question_id=question_id,
+        )
+        return _save(session, viva)
     if _asks_to_repeat(text) and state.get("repeats", 0) < MAX_REPEATS:
         asked = _what_was_asked(session, viva, state)
         if asked:
@@ -1032,8 +1044,19 @@ def answer(
     # whole call, and the bank filling the next pages in the background waited
     # 30 s and failed with "database is locked" (live, 2026-10-28).
     question = session.get(Question, state["question_id"]) if state["kind"] == "question" else None
+    probed = state.get("probed") or []
+    follow_up = (
+        question.answer_points[probed[-1]]["probe"]
+        if question is not None
+        and state["stage"] == "follow_up"
+        and probed
+        and probed[-1] < len(question.answer_points)
+        else None
+    )
     marked = (
-        marking.mark(question, text, already=state.get("covered"), llm=llm) if question else None
+        marking.mark(question, text, already=state.get("covered"), follow_up=follow_up, llm=llm)
+        if question
+        else None
     )
     turn = _say(
         session,
@@ -1133,13 +1156,21 @@ def answer(
     return _save(session, viva)
 
 
+#: The hint belongs to the question, so on a follow-up it answered the wrong
+#: thing: "what role does it play in returns?" got "What about the lower
+#: bound?" (21 Dec live run, #74). M06's room says the same since that run.
+NO_HINT_ON_FOLLOW_UP = "No hint on a follow-up. Tell me what you can, or say you don't know."
+
+
 def hint(session: Session, viva: Viva) -> Viva:
-    """The student asks for a hint (once per question)."""
+    """The student asks for a hint (once per question, on the question itself)."""
     state = viva.open
     if viva.status != "live" or state is None or state["kind"] != "question":
         raise VivaError(409, "There is no question to give a hint on.")
     if state["stage"] == "hint":
         raise VivaError(409, "You have had the hint for this one.")
+    if state["stage"] == "follow_up":
+        raise VivaError(409, NO_HINT_ON_FOLLOW_UP)
     question = session.get(Question, state["question_id"])
     _say(
         session,
@@ -1216,7 +1247,7 @@ def state(session: Session, viva: Viva) -> dict[str, Any]:
                 "item": viva.open["item"],
                 "kind": viva.open["kind"],
                 "stage": viva.open["stage"],
-                "hint_available": viva.open["kind"] == "question" and viva.open["stage"] != "hint",
+                "hint_available": viva.open["kind"] == "question" and viva.open["stage"] == "asked",
                 # A line, or a few sentences — the room says which.
                 "answer_length": open_question.answer_length if open_question else None,
             }
