@@ -45,8 +45,8 @@ export function CoveragePage() {
             {campus}
           </h2>
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
-            <table className="w-full table-fixed text-sm">
-              <thead className="bg-surface-sunken text-left text-xs text-ink-faint">
+            <table className="w-full text-sm max-sm:block sm:table-fixed">
+              <thead className="bg-surface-sunken text-left text-xs text-ink-faint max-sm:sr-only">
                 <tr>
                   <th scope="col" className="px-4 py-2 font-medium">Branch</th>
                   <th scope="col" className="w-28 px-4 py-2 font-medium">Curriculum</th>
@@ -54,24 +54,26 @@ export function CoveragePage() {
                   <th scope="col" className="w-72 px-4 py-2 font-medium">With material</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-line max-sm:block">
                 {rows.map((r) => {
                   const share = r.courses ? r.with_material / r.courses : 0;
                   return (
-                    <tr key={r.programme_id}>
-                      <td className="px-4 py-2.5">
+                    <tr key={r.programme_id} className="max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:py-2">
+                      <td className="px-4 py-2.5 max-sm:w-full max-sm:py-1">
                         <Link to={paths.programme(r.campus_id, r.programme_id)} className="hover:text-brand">
                           <span className="code mr-3 font-semibold text-brand">{r.short}</span>
                           <span className="text-ink">{r.programme}</span>
                         </Link>
                       </td>
-                      <td className="px-4 py-2.5 text-ink-soft" data-numeric>
+                      <td className="px-4 py-2.5 text-ink-soft max-sm:py-1" data-numeric>
+                        <span className="text-xs text-ink-faint sm:hidden">Curriculum </span>
                         {r.year ?? "—"}
                       </td>
-                      <td className="px-4 py-2.5 text-ink-soft" data-numeric>
+                      <td className="px-4 py-2.5 text-ink-soft max-sm:py-1" data-numeric>
+                        <span className="text-xs text-ink-faint sm:hidden">Courses </span>
                         {r.courses || "not read yet"}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-2.5 max-sm:w-full max-sm:py-1">
                         {r.courses === 0 ? (
                           <span className="text-xs text-ink-faint">no course list to fill</span>
                         ) : (
