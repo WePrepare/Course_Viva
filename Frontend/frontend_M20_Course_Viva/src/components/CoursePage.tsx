@@ -10,7 +10,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { EmptyState, ErrorNote, Icon, PageHeader, SkeletonRows, isStaff, useSession } from "@ai/core";
+import { ConfirmPopover, EmptyState, ErrorNote, Icon, PageHeader, SkeletonRows, isStaff, useSession } from "@ai/core";
 
 import { openFile, useApprove, useCampus, useCourse, useMaterialPages, useTakeDown, useTree } from "../api";
 import type { CourseView, Material } from "../types";
@@ -251,18 +251,20 @@ function MaterialRow({ material: m }: { material: Material }) {
             </button>
           )}
           {(staff || mine) && (
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm(`Take down "${m.title}"? It leaves every view and search.`)) {
-                  takeDown.mutate(m.id);
-                }
-              }}
-              disabled={takeDown.isPending}
-              className="text-ink-faint hover:text-contested"
+            // One confirm pattern (24 Dec audit, A58), not the browser's window.confirm.
+            <ConfirmPopover
+              title={`Take down "${m.title}"?`}
+              consequence="It leaves every view and search."
+              confirmLabel="Take down"
+              cancelLabel="Keep it"
+              onConfirm={() => takeDown.mutate(m.id)}
             >
-              Take down
-            </button>
+              {(trigger) => (
+                <button {...trigger} type="button" disabled={takeDown.isPending} className="text-ink-faint hover:text-contested">
+                  Take down
+                </button>
+              )}
+            </ConfirmPopover>
           )}
         </div>
       </div>
