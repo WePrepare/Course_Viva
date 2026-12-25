@@ -669,6 +669,18 @@ def test_asking_for_a_hint_in_words_gives_the_hint(client, model):
     assert state["open"]["stage"] == "hint"
 
 
+def test_a_request_is_in_the_transcript_and_in_no_measure(client, model):
+    state, _asked = _at_the_first_question(client)
+    before = client.get(f"/v1/vivas/{state['id']}/report", headers=ME).json()
+    _say(client, state["id"], "Can you repeat the question?")
+    _say(client, state["id"], "Can I have a hint please?")
+    after = client.get(f"/v1/vivas/{state['id']}/report", headers=ME).json()
+    assert after["sounded"] == before["sounded"]
+    assert after["items"][0]["answers"] == []
+    said = [t["text"] for t in after["items"][0]["exchange"] if t["role"] == "student"]
+    assert said == ["Can you repeat the question?", "Can I have a hint please?"]
+
+
 # ── Hints and follow-ups (21 Dec live run, #73-#74) ────────────────────────
 
 

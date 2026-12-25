@@ -249,6 +249,9 @@ def read_page(session: Session, material: Material, number: int, client: Any) ->
 def keep(session: Session, material: Material, number: int, said: str, read_by: str) -> None:
     """What was read becomes the page's text: searched, banked (again, if its
     part was banked before), and marked as read from the picture."""
+    session.refresh(material)
+    if material.status == "removed":
+        return  # taken down while its page was being read
     row = session.get(MaterialPage, (material.id, number))
     if row is None:
         row = MaterialPage(material_id=material.id, page=number, text=said, read_by=read_by)

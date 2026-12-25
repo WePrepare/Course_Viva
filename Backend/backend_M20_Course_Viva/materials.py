@@ -15,7 +15,7 @@ from sqlmodel import Session, select
 from . import storage
 from .db import FTS_TABLE
 from .extract import MIME, extract
-from .models import KINDS, VISIBILITIES, Campus, Course, Material, MaterialPage
+from .models import KINDS, VISIBILITIES, BankPage, Campus, Course, Material, MaterialPage
 
 
 class MaterialError(ValueError):
@@ -52,13 +52,18 @@ def _check(session: Session, course_id: str, kind: str, visibility: str, campus_
         raise MaterialError("No such campus.")
 
 
+def _own_removed(material: Material) -> bool:
+    """A private copy its owner deleted: theirs to add again whenever they like."""
+    return material.status == "removed" and material.visibility == "private"
+
+
 def _existing(rows: list[Material], added_by: str) -> Material | None:
     """The material this upload already is: the uploader's own copy, else one
     shared with everyone (EC-20.10). Someone else's private or held copy is
     theirs alone and is never handed to another uploader (AC-20.3): this
     upload becomes a material of its own."""
     own = next((m for m in rows if m.added_by == added_by), None)
-    if own is not None:
+    if own is not None and not _own_removed(own):
         if own.status == "removed":
             raise MaterialError("This file was taken down from this course.")
         return own
@@ -104,22 +109,28 @@ def add_file(
         return Added(existing, False)
     storage.save(data, filename)
     found = extract(data, filename)
-    material = Material(
-        course_id=course_id,
-        campus_id=campus_id,
-        title=(title or title_of(filename)).strip()[:200] or "Untitled",
-        kind=kind,
-        unit=(unit or None),
-        filename=filename[:255],
-        mime=MIME.get(found.kind, MIME["unknown"]),
-        bytes=len(data),
-        sha256=digest,
-        pages=len(found.pages),
-        text_status=found.status,
-        visibility=_settle(visibility, permission, by_curator),
-        permission=(permission or "").strip()[:200] or None,
-        added_by=added_by,
-    )
+    fields = {
+        "course_id": course_id,
+        "campus_id": campus_id,
+        "title": (title or title_of(filename)).strip()[:200] or "Untitled",
+        "kind": kind,
+        "unit": unit or None,
+        "filename": filename[:255],
+        "mime": MIME.get(found.kind, MIME["unknown"]),
+        "bytes": len(data),
+        "sha256": digest,
+        "pages": len(found.pages),
+        "text_status": found.status,
+        "visibility": _settle(visibility, permission, by_curator),
+        "permission": (permission or "").strip()[:200] or None,
+        "added_by": added_by,
+        "status": "published",
+    }
+    # One row per file, course and uploader: a private copy they deleted takes
+    # its row up again (its old questions stay with the reports that quote them).
+    material = next((m for m in same if m.added_by == added_by), None) or Material(**fields)
+    for name, value in fields.items():
+        setattr(material, name, value)
     session.add(material)
     session.flush()
     for number, page_text in enumerate(found.pages, start=1):
@@ -182,7 +193,9 @@ def approve(session: Session, material_id: str) -> Material | None:
 
 def take_down(session: Session, material_id: str) -> Material | None:
     """Removed from every view and the search index (EC-20.9). The row stays,
-    so the same file cannot quietly come back."""
+    so a shared file cannot quietly come back. A private one is its owner's: its
+    file and its text are deleted, and only the lines their past reports quote
+    are kept."""
     material = session.get(Material, material_id)
     if material is None:
         return None
@@ -192,5 +205,21 @@ def take_down(session: Session, material_id: str) -> Material | None:
     from .bank import retire_material  # noqa: PLC0415
 
     retire_material(session, material_id)
+    if material.visibility == "private":
+        for table in (MaterialPage, BankPage):
+            for row in session.exec(select(table).where(table.material_id == material_id)).all():
+                session.delete(row)
     session.commit()
+    if material.visibility == "private" and material.sha256:
+        # Files are stored once by content: another course or uploader may hold it.
+        held = session.exec(
+            select(Material).where(
+                Material.sha256 == material.sha256,
+                Material.id != material_id,
+                (Material.status != "removed") | (Material.visibility != "private"),
+            )
+        ).first()
+        if held is None:
+            storage.path_for(material.sha256, material.filename or "").unlink(missing_ok=True)
+    session.refresh(material)
     return material

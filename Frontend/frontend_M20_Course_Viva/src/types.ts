@@ -107,7 +107,8 @@ export interface Material {
   /** `held`: asked for everyone, no permission stated — waits for a curator. */
   visibility: "private" | "held" | "platform";
   permission: string | null;
-  added_by: string;
+  /** Null for someone else's file, unless you are the placement cell. */
+  added_by: string | null;
   status: "published" | "removed";
   created_at: string;
 }

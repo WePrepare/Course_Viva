@@ -41,7 +41,7 @@ from sqlmodel import Session
 
 from . import speaking
 from .models import Question, Viva
-from .viva import _item_status, _turns
+from .viva import _item_status, _turns, answer_turns
 
 log = logging.getLogger("uvicorn.error")
 
@@ -150,7 +150,7 @@ def observations_for(
     """The student's own answers (the artifact's text), and per concept the
     outcome the viva's questions on it showed."""
     turns = _turns(session, viva.id)
-    answers = [t for t in turns if t.role == "student" and t.item > 0]
+    answers = [t for t in answer_turns(turns) if t.item > 0]
     per_concept: dict[str, list[float]] = {}
     for q_turn in (t for t in turns if t.kind == "question" and t.question_id):
         question = session.get(Question, q_turn.question_id)

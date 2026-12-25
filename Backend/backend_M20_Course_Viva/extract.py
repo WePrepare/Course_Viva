@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from typing import Any
 
 #: Characters per "page" for formats without pages.
 CHUNK = 3000
@@ -73,6 +75,21 @@ def _chunks(text: str) -> list[str]:
     return pages
 
 
+def _slide_texts(shapes: Iterable[Any]) -> Iterator[str]:
+    """A slide's words: its text boxes, the boxes inside a group, and its tables
+    row by row, as a Word file's are."""
+    for shape in shapes:
+        if hasattr(shape, "shapes"):
+            yield from _slide_texts(shape.shapes)
+        elif getattr(shape, "has_table", False):
+            for row in shape.table.rows:
+                cells = [" ".join(cell.text.split()) for cell in row.cells]
+                if any(cells):
+                    yield " | ".join(cells)
+        elif getattr(shape, "has_text_frame", False) and shape.text_frame.text.strip():
+            yield shape.text_frame.text
+
+
 def extract(data: bytes, filename: str) -> Extracted:
     kind = sniff(data, filename)
     try:
@@ -96,12 +113,7 @@ def extract(data: bytes, filename: str) -> Extracted:
             deck = Presentation(io.BytesIO(data))
             pages = []
             for slide in deck.slides:
-                texts = [
-                    shape.text_frame.text
-                    for shape in slide.shapes
-                    if getattr(shape, "has_text_frame", False) and shape.text_frame.text.strip()
-                ]
-                pages.append("\n".join(texts).strip())
+                pages.append("\n".join(_slide_texts(slide.shapes)).strip())
         elif kind == "text":
             pages = _chunks(data.decode("utf-8", "replace"))
         elif kind == "image":

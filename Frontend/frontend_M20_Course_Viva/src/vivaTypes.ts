@@ -119,7 +119,9 @@ export type TurnKind =
   | "ack"
   | "close"
   | "cut_in"
-  | "answer";
+  | "answer"
+  /** The student asked to hear it again, or for a hint: not an answer. */
+  | "request";
 
 export interface VivaTurn {
   seq: number;
