@@ -1058,6 +1058,8 @@ def answer(
         if question
         else None
     )
+    # What the coach is told was asked: the follow-up when it was one, else the question.
+    asked = follow_up or _what_was_asked(session, viva, state)
     turn = _say(
         session,
         viva,
@@ -1080,6 +1082,8 @@ def answer(
         # Typed: the time to the first keystroke is not a wait (finding 32).
         silence_ms=_t.get("silence_ms") if _t.get("spoken") else None,
         cut_off=bool(_t.get("cut_in")),
+        # Without it M17's "answer it again" drill could never use a viva question.
+        question=re.sub(_LEAD, "", asked) if asked else None,
     )
     if turn.timing and turn.timing.get("cut_in"):
         # An examiner stops a ramble, then answers what was said — the way a
