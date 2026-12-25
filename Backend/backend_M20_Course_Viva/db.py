@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from ai_core import capacity
 from sqlalchemy import event, text
+from sqlalchemy.engine import make_url
 from sqlmodel import Session, SQLModel, create_engine
 
 from . import config
@@ -16,7 +18,11 @@ FTS_TABLE = "material_fts"
 def make_engine(url: str | None = None):
     url = url or config.DATABASE_URL
     sqlite = url.startswith("sqlite")
-    engine = create_engine(url, connect_args={"check_same_thread": False} if sqlite else {})
+    # A SQLite file: nobody waits for a connection (`ai_core.capacity` says why).
+    options = {"connect_args": {"check_same_thread": False}} if sqlite else {}
+    if sqlite and make_url(url).database not in (None, "", ":memory:"):
+        options |= capacity.sqlite_pool()
+    engine = create_engine(url, **options)
     if sqlite:
 
         @event.listens_for(engine, "connect")

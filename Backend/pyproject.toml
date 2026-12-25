@@ -25,7 +25,7 @@ dependencies = [
     # 2023, titles without spaces); 1.28.2 is what M04 parses them with.
     "pymupdf==1.28.2",
     # Shared platform foundation, PINNED BY TAG like every module.
-    "ai-core @ git+https://github.com/WePrepare/Platform_Core@v0.47.1#subdirectory=python",
+    "ai-core @ git+https://github.com/WePrepare/Platform_Core@v0.49.0#subdirectory=python",
 ]
 
 [project.optional-dependencies]
