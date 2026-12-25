@@ -189,7 +189,7 @@ def course(session: Session, course_id: str, viewer: Viewer) -> dict | None:
             else None
         ),
         "programme": prog.model_dump() if prog else None,
-        "materials": [_material_out(m) for m in materials],
+        "materials": [_material_out(m, viewer) for m in materials],
     }
 
 
@@ -201,8 +201,10 @@ def _unit_order(unit: str | None) -> tuple:
     return (1, *((int(p) if i % 2 else p) for i, p in enumerate(parts)))
 
 
-def _material_out(m: Material) -> dict:
+def _material_out(m: Material, viewer: Viewer) -> dict:
     data = m.model_dump(exclude={"sha256"})
+    if not viewer.admin and m.added_by != viewer.subject:
+        data["added_by"] = None  # another student's id is not this student's to see
     data["created_at"] = m.created_at.isoformat()
     return data
 

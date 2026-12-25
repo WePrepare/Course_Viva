@@ -110,7 +110,7 @@ async def add_material(
     # Its picture pages are read in the background while the student looks
     # at it: by the time they start a viva on it, the first are read.
     reading.start(added.material.id)
-    return {"created": added.created, "material": library._material_out(added.material)}
+    return {"created": added.created, "material": library._material_out(added.material, viewer)}
 
 
 def _readable(db: Session, material_id: str, viewer: Viewer) -> Material:
@@ -138,25 +138,26 @@ def material_file(material_id: str, db: SessionDep, request: Request) -> FileRes
 
 @router.get("/materials/{material_id}/pages")
 def material_pages(material_id: str, db: SessionDep, request: Request) -> dict:
-    material = _readable(db, material_id, viewer_of(request))
+    viewer = viewer_of(request)
+    material = _readable(db, material_id, viewer)
     pages = db.exec(
         select(MaterialPage)
         .where(MaterialPage.material_id == material.id)
         .order_by(MaterialPage.page)
     ).all()
     return {
-        "material": library._material_out(material),
+        "material": library._material_out(material, viewer),
         "pages": [{"page": p.page, "text": p.text} for p in pages],
     }
 
 
 @router.post("/materials/{material_id}/approve")
 def approve(material_id: str, db: SessionDep, request: Request) -> dict:
-    curator(request)
+    viewer = curator(request)
     material = materials.approve(db, material_id)
     if material is None:
         raise HTTPException(status_code=404, detail="Nothing is waiting under that id.")
-    return {"material": library._material_out(material)}
+    return {"material": library._material_out(material, viewer)}
 
 
 @router.delete("/materials/{material_id}")

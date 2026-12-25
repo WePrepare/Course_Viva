@@ -205,7 +205,7 @@ class VivaTurn(SQLModel, table=True):
     seq: int
     role: str  # examiner | student
     #: examiner: greeting | warmup | question | follow_up | hint | teach | ack | close
-    #: student: answer
+    #: student: answer | request (asked to repeat, or for a hint)
     kind: str
     text: str
     item: int = 0  # which question this belongs to; 0 is the warm-up

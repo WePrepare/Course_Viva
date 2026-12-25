@@ -175,7 +175,7 @@ function Materials({ view }: { view: CourseView }) {
 function MaterialRow({ material: m }: { material: Material }) {
   const session = useSession();
   const staff = isStaff(session);
-  const mine = session?.subject === m.added_by;
+  const mine = m.added_by !== null && session?.subject === m.added_by;
   const takeDown = useTakeDown();
   const approve = useApprove();
   const [reading, setReading] = useState(false);
@@ -254,7 +254,11 @@ function MaterialRow({ material: m }: { material: Material }) {
             // One confirm pattern (24 Dec audit, A58), not the browser's window.confirm.
             <ConfirmPopover
               title={`Take down "${m.title}"?`}
-              consequence="It leaves every view and search."
+              consequence={
+                m.visibility === "private"
+                  ? "The file and its text are deleted. Your past reports keep the lines they quote."
+                  : "It leaves every view and search."
+              }
               confirmLabel="Take down"
               cancelLabel="Keep it"
               onConfirm={() => takeDown.mutate(m.id)}

@@ -33,7 +33,7 @@ from sqlmodel import Session, select
 from . import speaking
 from .marking import _content
 from .models import Course, MaterialPage, Question, Viva
-from .viva import _item_status, _turns, span_of
+from .viva import _item_status, _turns, answer_turns, span_of
 
 #: Vivas the "now" and the "at first" of a measure are read over.
 WINDOW = 3
@@ -222,7 +222,7 @@ def _page_words(session: Session, question: Question, cache: dict) -> set[str]:
 def _one(session: Session, viva: Viva, pages: dict) -> dict[str, Any] | None:
     """One viva's numbers, or None when nothing was answered."""
     turns = _turns(session, viva.id)
-    student = [t for t in turns if t.role == "student"]
+    student = answer_turns(turns)
     if not student:
         return None
     measures = [speaking.measure(t.text, t.timing) for t in student]
@@ -249,8 +249,10 @@ def _one(session: Session, viva: Viva, pages: dict) -> dict[str, Any] | None:
         if question.answer_length == "long":
             explains.append(any(speaking.framing(a.text)["reasons"] for a in answers))
         mine = _content(said)
-        if len(mine) >= 3:
-            course_words.append(len(mine & _page_words(session, question, pages)) / len(mine))
+        theirs = _page_words(session, question, pages)
+        # No words when the material was deleted since: not measured, not zero.
+        if len(mine) >= 3 and theirs:
+            course_words.append(len(mine & theirs) / len(mine))
     course = session.get(Course, viva.course_id)
     span = span_of(session, viva)
     label = viva.scope.get("label") or ""

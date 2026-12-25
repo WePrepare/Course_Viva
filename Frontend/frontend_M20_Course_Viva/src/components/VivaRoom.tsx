@@ -605,7 +605,8 @@ function AnswerPanel({
         <button
           type="button"
           disabled={busy}
-          onClick={() => onSend("I don't know.", { spoken: answerBy === "voice" })}
+          // Pressed, not said: counted as speech, it was one of the coach's spoken answers.
+          onClick={() => onSend("I don't know.", { spoken: false })}
           className="rounded-lg px-2.5 py-1.5 text-sm text-ink-soft hover:bg-surface-sunken hover:text-ink"
         >
           I don't know

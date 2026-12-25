@@ -6,10 +6,12 @@ import io
 
 import docx
 import pytest
+from sqlmodel import select
 
-from backend_M20_Course_Viva import catalogue, library, materials
+from backend_M20_Course_Viva import catalogue, library, materials, storage
 from backend_M20_Course_Viva.extract import extract, sniff
 from backend_M20_Course_Viva.library import Viewer
+from backend_M20_Course_Viva.models import MaterialPage
 
 from .conftest import CATALOGUE
 
@@ -108,19 +110,54 @@ def test_someone_elses_unshared_copy_is_never_handed_to_the_next_uploader(sessio
     ]
 
 
-def test_a_private_copy_its_owner_removed_stops_no_one_else(session):
+def test_a_private_copy_its_owner_removed_is_deleted_and_stops_no_one(session):
     mine = materials.add_file(
         session, course_id=CSE_OS, data=NOTES, filename="mine.docx", added_by="alice",
         visibility="private",
     )  # fmt: skip
+    held = storage.path_for(mine.material.sha256, "mine.docx")
+    assert held.exists()
     materials.take_down(session, mine.material.id)
+    assert not held.exists()
+    pages = select(MaterialPage).where(MaterialPage.material_id == mine.material.id)
+    assert session.exec(pages).all() == []
+
+    again = materials.add_file(
+        session, course_id=CSE_OS, data=NOTES, filename="again.docx", added_by="alice",
+        visibility="private",
+    )  # fmt: skip
+    assert again.created and again.material.status == "published"
+    assert again.material.title == "again" and session.exec(pages).all()
+    assert len(library.course(session, CSE_OS, ALICE)["materials"]) == 1
+    assert library.search(session, "Belady", ALICE)["pages"]
     assert materials.add_file(
         session, course_id=CSE_OS, data=NOTES, filename="x.docx", added_by="bob", permission=OWN
     ).created
-    with pytest.raises(materials.MaterialError, match="taken down"):
-        materials.add_file(
-            session, course_id=CSE_OS, data=NOTES, filename="again.docx", added_by="alice"
-        )
+
+
+def test_a_file_someone_else_still_uses_outlives_a_private_copy_of_it(session):
+    mine = materials.add_file(
+        session, course_id=CSE_OS, data=NOTES, filename="a.docx", added_by="alice",
+        visibility="private",
+    )  # fmt: skip
+    materials.add_file(
+        session, course_id=CSE_OS, data=NOTES, filename="b.docx", added_by="bob",
+        visibility="private",
+    )  # fmt: skip
+    materials.take_down(session, mine.material.id)
+    assert storage.path_for(mine.material.sha256, "a.docx").exists()
+
+
+def test_who_added_a_file_is_not_told_to_other_students(session):
+    materials.add_file(
+        session, course_id=CSE_OS, data=NOTES, filename="os.docx", added_by="alice", permission=OWN
+    )
+
+    def added_by(viewer):
+        return library.course(session, CSE_OS, viewer)["materials"][0]["added_by"]
+
+    assert added_by(BOB) is None
+    assert added_by(ALICE) == added_by(CURATOR) == "alice"
 
 
 @pytest.mark.gate
@@ -275,3 +312,26 @@ def test_a_curators_upload_needs_no_permission_stated(session):
         by_curator=True,
     )  # fmt: skip
     assert added.material.visibility == "platform"
+
+
+def test_a_slides_table_and_grouped_boxes_are_read():
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    size = (Inches(1), Inches(1), Inches(6), Inches(1))
+    table = slide.shapes.add_table(2, 2, *size).table
+    for i, words in enumerate(["Policy", "Faults", "FIFO on the sample trace", "9 page faults"]):
+        table.cell(i // 2, i % 2).text = words
+    group = slide.shapes.add_group_shape()
+    group.shapes.add_textbox(*size).text_frame.text = "LRU evicts the least recently used page"
+    out = io.BytesIO()
+    deck.save(out)
+
+    found = extract(out.getvalue(), "faults.pptx")
+    assert found.status == "ok"
+    assert found.pages == [
+        "Policy | Faults\nFIFO on the sample trace | 9 page faults\n"
+        "LRU evicts the least recently used page"
+    ]

@@ -210,6 +210,18 @@ def _visit_order(refs: list[tuple[str, int]], target: int, seed: str) -> list[li
 # ── Turns ───────────────────────────────────────────────────────────────────
 
 
+#: A student's turn that asked for something ("can you repeat that?", "a hint,
+#: please") and answered nothing. It is in the transcript and in no measure: as
+#: an answer it lowered "gives a reason" and words per answer, and was listed
+#: under "Your answers" in the report.
+REQUEST = "request"
+
+
+def answer_turns(turns: list[VivaTurn]) -> list[VivaTurn]:
+    """The student's answers among these turns, without their requests."""
+    return [t for t in turns if t.role == "student" and t.kind != REQUEST]
+
+
 def _turns(session: Session, viva_id: str) -> list[VivaTurn]:
     return list(
         session.exec(select(VivaTurn).where(VivaTurn.viva_id == viva_id).order_by(VivaTurn.seq))
@@ -1007,10 +1019,10 @@ def answer(
     item = state["item"]
     question_id = state.get("question_id")
     if _asks_for_hint(text) and state["kind"] == "question" and state["stage"] == "asked":
-        _say(session, viva, "student", "answer", text, item, question_id=question_id)
+        _say(session, viva, "student", REQUEST, text, item, question_id=question_id)
         return hint(session, viva)
     if _asks_for_hint(text) and state["kind"] == "question" and state["stage"] == "follow_up":
-        _say(session, viva, "student", "answer", text, item, question_id=question_id)
+        _say(session, viva, "student", REQUEST, text, item, question_id=question_id)
         _say(
             session,
             viva,
@@ -1024,7 +1036,7 @@ def answer(
     if _asks_to_repeat(text) and state.get("repeats", 0) < MAX_REPEATS:
         asked = _what_was_asked(session, viva, state)
         if asked:
-            _say(session, viva, "student", "answer", text, item, question_id=question_id)
+            _say(session, viva, "student", REQUEST, text, item, question_id=question_id)
             # The question as it was put, without the lead it had ("Next: ").
             body = re.sub(_LEAD, "", asked)
             body = body[:1].upper() + body[1:]
@@ -1298,7 +1310,7 @@ def report(session: Session, viva: Viva) -> dict[str, Any]:
     asked = [t for t in turns if t.kind == "question"]
     for q_turn in asked:
         question = session.get(Question, q_turn.question_id)
-        answers = [t for t in turns if t.role == "student" and t.item == q_turn.item]
+        answers = [t for t in answer_turns(turns) if t.item == q_turn.item]
         examiner = [t for t in turns if t.role == "examiner" and t.item == q_turn.item]
         status, help_taken = _item_status(answers)
         if (
@@ -1373,7 +1385,7 @@ def report(session: Session, viva: Viva) -> dict[str, Any]:
             entry["quotes"].append(cite["quote"])
         entry["items"].append(i["item"])
 
-    student_answers = [t for t in turns if t.role == "student"]
+    student_answers = answer_turns(turns)
     sounded = speaking.summary([speaking.measure(t.text, t.timing) for t in student_answers])
 
     history = session.exec(
@@ -1384,7 +1396,11 @@ def report(session: Session, viva: Viva) -> dict[str, Any]:
     summaries = []
     for past in history:
         past_answers = session.exec(
-            select(VivaTurn).where(VivaTurn.viva_id == past.id, VivaTurn.role == "student")
+            select(VivaTurn).where(
+                VivaTurn.viva_id == past.id,
+                VivaTurn.role == "student",
+                VivaTurn.kind != REQUEST,
+            )
         ).all()
         if past_answers:
             summaries.append(
