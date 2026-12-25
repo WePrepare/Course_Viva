@@ -672,6 +672,25 @@ def test_asking_for_a_hint_in_words_gives_the_hint(client, model):
 # ── Hints and follow-ups (21 Dec live run, #73-#74) ────────────────────────
 
 
+def test_the_coach_is_told_what_was_asked(client, model, monkeypatch):
+    """M17's "answer it again" drill needs the question; until 2026-12-25 a viva sent none."""
+    sent = []
+    monkeypatch.setattr(viva.m17_emit, "send_turn", lambda **fields: sent.append(fields))
+    _upload(client)
+    state = _start(client).json()
+    asked = []
+    for text in ("Ready.", "I am not sure about that one, honestly.", "It keeps the pages in memory."):
+        if state["status"] != "live":
+            break
+        asked.append(_last(state)["text"])
+        state = _say(client, state["id"], text)
+    assert len(sent) >= 2 and all(s["question"] for s in sent)
+    # Without the lead ("Let's begin with an easy one."); after a hint, still the question itself.
+    assert asked[0].endswith(sent[0]["question"]) and not sent[0]["question"].startswith("Let's")
+    assert sent[1]["question"] == asked[1]
+    assert all("hint" not in s["question"] for s in sent)
+
+
 def _at_a_follow_up(client):
     _upload(client)
     state = _start(client).json()
